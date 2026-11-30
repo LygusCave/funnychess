@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Редактор правил — Шахматы</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="editor-page">
+  <main class="editor-app">
+    <h1>Редактор правил</h1>
+    <p class="hint">
+      Пиши команды по одной на строку. Строки с <code>#</code> — комментарии.
+      Изменения применяются после сохранения и возврата к игре.
+    </p>
+
+    <textarea id="scriptInput" spellcheck="false"></textarea>
+
+    <div class="editor-buttons">
+      <button id="saveBtn" type="button">Сохранить</button>
+      <button id="defaultBtn" type="button">Сбросить</button>
+      <a href="index.html" class="btn-link">К игре →</a>
+    </div>
+
+    <div id="errorBox" class="errors"></div>
+
+    <details class="cheat-sheet">
+      <summary>Справка по командам</summary>
+      <pre>
+ЦВЕТА
+  цвет доски светлый = #eddfc4
+  цвет доски тёмный = #ab7c56
+  цвет выделения = rgba(255,214,74,0.34)
+  цвет шаха = rgba(255,64,64,0.48)
+  цвет выбора = rgba(84,200,122,0.42)
+  цвет белых = #fdfdfd
+  цвет чёрных = #2c2c2c
+
+СИМВОЛЫ
+  символ пешки = ♟
+  символ коня = ♞
+  символ слона = ♝
+  символ ладьи = ♜
+  символ ферзя = ♛
+  символ короля = ♚
+
+ХОДЫ (можно писать в любом падеже)
+  пешка ходит       / пешка не ходит
+  конь может ходить / конь не может ходить
+        ...то же для: слон, ладья, ферзь, король
+старт
+  старт карта = [
+  'rnbqkbnr',
+  'pppppppp',
+  '........',
+  '........',
+  '........',
+  '........',
+  'PPPPPPPP',
+  'RNBQKBNR',
+]
+  #r – Ладья n – конь b – слон q – королева k – король p – пешка
+  # Строчные буквы – чёрные, заглавные – белые
+  старт ход = w
+  #w – Белые
+  #b – чёрные
+СЛОЖНОЕ:
+  фигура [название фигуры] ход = вектор ходов фигуры. Пример у короля:
+  фигура король ход = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]
+  
+  фигура [название фигуры] тип = slide/step
+  # slide – скользящий ход, как у ладьи, step – простой ход. 
+      </pre>
+    </details>
+  </main>
+
+  <script src="interpreter.js"></script>
+  <script src="editor.js"></script>
+</body>
+</html>

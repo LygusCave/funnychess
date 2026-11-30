@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Шахматы</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <div class="board-area">
+      <div class="board" id="board"></div>
+    </div>
+
+    <aside class="panel">
+      <h1>Шахматы</h1>
+      <div class="status" id="status">Ход белых</div>
+
+      <div class="moves">
+        <ol id="moves"></ol>
+      </div>
+
+      <div class="buttons">
+  <button id="undoBtn" type="button">Отменить</button>
+  <button id="resetBtn" type="button">Новая игра</button>
+  <button id="copyBtn" type="button">Копировать</button>
+       </div>
+    </aside>
+    <a href="editor.html" class="btn-link">⚙ Правила (скрипт)</a>
+  </main>
+
+  <div class="promo hidden" id="promo">
+    <div class="promo-inner">
+      <button data-promo="q" type="button">♛</button>
+      <button data-promo="r" type="button">♜</button>
+      <button data-promo="b" type="button">♝</button>
+      <button data-promo="n" type="button">♞</button>
+    </div>
+  </div>
+
+  <script src="interpreter.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

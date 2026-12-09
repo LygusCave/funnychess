@@ -27,6 +27,28 @@ const START = [
 const inB     = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
 const colorOf = p => (p === p.toUpperCase() ? 'w' : 'b');
 const sqName  = (r, c) => FILES[c] + (8 - r);
+async function copyTextWithFeedback(btn, text) {
+  const original = btn.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.textContent = 'Скопировано!';
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      btn.textContent = 'Скопировано!';
+    } catch {
+      btn.textContent = 'Ошибка';
+    }
+    ta.remove();
+  }
+  setTimeout(() => { btn.textContent = original; }, 1400);
+}
 
 /* ---------- Состояние ---------- */
 function createInitialState() {
@@ -48,6 +70,7 @@ let gameOver = false;
 
 let historyStack = [];    // [{ state, san, move }]
 let moveLog = [];         // SAN-нотация
+
 let pendingPromotion = null;
 
 /* =========================================================
@@ -352,6 +375,48 @@ function toSAN(st, move, legalMoves) {
 
   return san;
 }
+/* FEN нотация */
+function toFEN(st) {
+  // 1. Расположение фигур (с 8-й горизонтали по 1-ю)
+  const rows = [];
+  for (let r = 0; r < 8; r++) {
+    let rowStr = '';
+    let empty = 0;
+    for (let c = 0; c < 8; c++) {
+      const p = st.board[r][c];
+      if (!p) {
+        empty++;
+      } else {
+        if (empty > 0) {
+          rowStr += empty;
+          empty = 0;
+        }
+        rowStr += p;
+      }
+    }
+    if (empty > 0) rowStr += empty;
+    rows.push(rowStr);
+  }
+  const placement = rows.join('/');
+
+  // 2. Очередь хода ('w' или 'b')
+  const turn = st.turn;
+
+  // 3. Права на рокировку (строго в порядке KQkq или '-')
+  let castling = '';
+  if (st.castling.wK) castling += 'K';
+  if (st.castling.wQ) castling += 'Q';
+  if (st.castling.bK) castling += 'k';
+  if (st.castling.bQ) castling += 'q';
+  if (!castling) castling = '-';
+
+  // 4. Битое поле (взятие на проходе)
+  const ep = st.ep ? sqName(st.ep.r, st.ep.c) : '-';
+
+  // 5–6. Счётчик полуходов (правило 50 ходов) и номер полного хода
+  return `${placement} ${turn} ${castling} ${ep} ${st.halfmove} ${st.fullmove}`;
+}
+
 
 /* =========================================================
    Интерфейс
@@ -360,7 +425,7 @@ const boardEl  = document.getElementById('board');
 const statusEl = document.getElementById('status');
 const movesEl  = document.getElementById('moves');
 const promoEl  = document.getElementById('promo');
-
+const fenEl    = document.getElementById('fen');
 function render() {
   const last = historyStack.length
     ? historyStack[historyStack.length - 1].move
@@ -479,7 +544,9 @@ function renderMoves() {
   }
   movesEl.scrollTop = movesEl.scrollHeight;
 }
-
+function renderFen() {
+  fenEl.textContent = toFEN(state);
+}
 function computeLegal() {
   allLegal = generateLegalMoves(state);
   gameOver = allLegal.length === 0;
@@ -488,7 +555,7 @@ function computeLegal() {
 /* ---------- Ход ---------- */
 function doMove(move) {
   const san = toSAN(state, move, allLegal);
-
+  
   historyStack.push({ state, san, move });
   moveLog.push(san);
 
@@ -500,6 +567,7 @@ function doMove(move) {
   render();
   updateStatus();
   renderMoves();
+  renderFen();
 }
 
 /* ---------- Клик по полю ---------- */
@@ -671,6 +739,7 @@ document.getElementById('undoBtn').addEventListener('click', () => {
   render();
   updateStatus();
   renderMoves();
+  renderFen();
 });
 
 document.getElementById('resetBtn').addEventListener('click', newGame);
@@ -719,6 +788,12 @@ document.getElementById('copyBtn').addEventListener('click', async () => {
 
   setTimeout(() => { btn.textContent = original; }, 1400);
 });
+/* ---------- Копирование FEN-нотации ---------- */
+document.getElementById('copyFenBtn').addEventListener('click', () => {
+  const btn = document.getElementById('copyFenBtn');
+  copyTextWithFeedback(btn, toFEN(state));
+});
+
 /* ---------- Старт ---------- */
 function newGame() {
   state = createInitialState();
@@ -733,6 +808,8 @@ function newGame() {
   render();
   updateStatus();
   renderMoves();
+  renderFen();
+  
 }
 
 SETTINGS = loadSettings().settings;

@@ -195,7 +195,7 @@ body {
   color: #e8ecf3;
   font-size: 12px;
   line-height: 1.2;
-  white-space: nowrap;
+  white-space: pre-line;
   font-family: inherit;
   cursor: pointer;
   transition: background .15s ease, transform .1s ease;

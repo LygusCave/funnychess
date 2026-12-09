@@ -23,10 +23,16 @@
       <div class="buttons">
   <button id="undoBtn" type="button">Отменить</button>
   <button id="resetBtn" type="button">Новая игра</button>
-  <button id="copyBtn" type="button">Копировать</button>
+  <button id="copyBtn" type="button">Копировать SAN</button>
+  <button id="copyFenBtn" type="button">Копировать FEN</button>
        </div>
+      <div class="moves">
+        <p id="fen">1</p>
+      </div>
     </aside>
     <a href="editor.html" class="btn-link">⚙ Правила (скрипт)</a>
+    
+    
   </main>
 
   <div class="promo hidden" id="promo">
@@ -38,7 +44,6 @@
     </div>
   </div>
 
-  <script src="interpreter.js"></script>
-  <script src="script.js"></script>
+  <script type="module" src="scripts/interface.js"></script>
 </body>
 </html>

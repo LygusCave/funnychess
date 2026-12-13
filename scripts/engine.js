@@ -7,9 +7,10 @@ export function createInitialState() {
     board: start.chessmap.map(row => row.split('').map(ch => (ch === '.' ? null : ch))),
     turn: start.turn,
     castling: { wK: true, wQ: true, bK: true, bQ: true },
-    ep: null,          // поле для взятия на проходе {r, c}
+    ep: null,
     halfmove: 0,
     fullmove: 1,
+    vars: {}, // Пользовательские переменные VM (сохраняются в истории ходов)
   };
 }
 
@@ -59,10 +60,12 @@ export function pseudoMoves(st, r, c) {
     const promoRow = color === 'w' ? 0 : 7;
     const one = r + dir;
 
-    // ход вперёд
+    // Список фигур для превращения (базовые + кастомные с флагом promo: true)
+    const promoList = game.settings.promotions || ['q', 'r', 'b', 'n'];
+
     if (inB(one, c) && !board[one][c]) {
       if (one === promoRow) {
-        for (const p of ['q', 'r', 'b', 'n']) add(one, c, { promo: p });
+        for (const p of promoList) add(one, c, { promo: p });
       } else {
         add(one, c);
         const two = r + 2 * dir;
@@ -72,14 +75,13 @@ export function pseudoMoves(st, r, c) {
       }
     }
 
-    // взятия
     for (const dc of [-1, 1]) {
       const tc = c + dc;
       if (!inB(one, tc)) continue;
       const t = board[one][tc];
       if (t && colorOf(t) !== color) {
         if (one === promoRow) {
-          for (const p of ['q', 'r', 'b', 'n']) add(one, tc, { promo: p });
+          for (const p of promoList) add(one, tc, { promo: p });
         } else {
           add(one, tc);
         }
@@ -90,14 +92,15 @@ export function pseudoMoves(st, r, c) {
     return moves;
   }
 
-  generateByRule(board, r, c, color, game.settings.piece[PIECE_RULE_KEY[type]], (tr, tc) => add(tr, tc));
+  // Ищем правило сначала по ключу PIECE_RULE_KEY, затем напрямую по букве фигуры
+  const ruleKey = PIECE_RULE_KEY[type] || type;
+  generateByRule(board, r, c, color, game.settings.piece[ruleKey], (tr, tc) => add(tr, tc));
 
   if (type === 'k') {
     const row = color === 'w' ? 7 : 0;
     const enemyIsWhite = color === 'b';
 
     if (r === row && c === 4) {
-      // короткая рокировка
       if (st.castling[color + 'K'] &&
           !board[row][5] && !board[row][6] &&
           board[row][7] === (color === 'w' ? 'R' : 'r') &&
@@ -106,7 +109,6 @@ export function pseudoMoves(st, r, c) {
           !isAttacked(board, row, 6, enemyIsWhite)) {
         add(row, 6, { castle: 'K' });
       }
-      // длинная рокировка
       if (st.castling[color + 'Q'] &&
           !board[row][1] && !board[row][2] && !board[row][3] &&
           board[row][0] === (color === 'w' ? 'R' : 'r') &&
@@ -116,7 +118,6 @@ export function pseudoMoves(st, r, c) {
         add(row, 2, { castle: 'Q' });
       }
     }
-    return moves;
   }
 
   return moves;
@@ -126,7 +127,6 @@ export function pseudoMoves(st, r, c) {
 export function isAttacked(board, r, c, byWhite) {
   const M = game.settings.movement;
 
-  // 1. Проверка атаки пешками
   if (M.p) {
     const pawn = byWhite ? 'P' : 'p';
     const pr = r + (byWhite ? 1 : -1);
@@ -136,11 +136,12 @@ export function isAttacked(board, r, c, byWhite) {
     }
   }
 
-  // 2. Проверка атаки остальными фигурами
-  for (const [type, key] of Object.entries(PIECE_RULE_KEY)) {
-    if (!M[type]) continue;
+  // Проверяем все фигуры, у которых разрешено движение (базовые + кастомные)
+  for (const [type, canMove] of Object.entries(M)) {
+    if (!canMove || type === 'p') continue;
 
-    const rule = game.settings.piece[key];
+    const ruleKey = PIECE_RULE_KEY[type] || type;
+    const rule = game.settings.piece[ruleKey];
     if (!rule || !Array.isArray(rule.dirs)) continue;
 
     const targetPiece = byWhite ? type.toUpperCase() : type;
@@ -231,6 +232,7 @@ export function applyMove(st, move) {
     ep,
     halfmove: (move.piece.toLowerCase() === 'p' || move.captured) ? 0 : st.halfmove + 1,
     fullmove: color === 'b' ? st.fullmove + 1 : st.fullmove,
+    vars: Object.assign({}, st.vars),
   };
 }
 
@@ -246,6 +248,13 @@ export function generateLegalMoves(st) {
       if (!game.settings.movement[p.toLowerCase()]) continue;
 
       for (const m of pseudoMoves(st, r, c)) {
+        // Хук "перед ходом": скрипт может запретить ход (запретить_ход = да)
+        if (game.runtime) {
+          const ctx = { move: m, запретить_ход: false };
+          game.runtime.runEvent('перед ходом', st, ctx);
+          if (ctx.запретить_ход) continue;
+        }
+
         const next = applyMove(st, m);
         const k = findKing(next.board, color);
         if (!k || !isAttacked(next.board, k.r, k.c, color === 'b')) {

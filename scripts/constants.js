@@ -18,6 +18,7 @@ export const START = [
   'RNBQKBNR',
 ];
 
+// Теперь словарь расширяется динамически при команде "новая фигура <буква>"
 export const PIECE_RULE_KEY = {
   k: 'king',
   q: 'queen',
@@ -29,13 +30,14 @@ export const PIECE_RULE_KEY = {
 /* ---------- Общее изменяемое состояние ---------- */
 export const game = {
   settings: null,
+  runtime: null,         // Скомпилированная VM скрипта ({ runEvent, customCSS })
   state: null,
-  allLegal: [],          // легальные ходы текущей стороны
-  selected: null,        // {r, c}
+  allLegal: [],
+  selected: null,
   legalForSelected: [],
   gameOver: false,
-  historyStack: [],      // [{ state, san, move }]
-  moveLog: [],           // SAN-нотация
+  historyStack: [],
+  moveLog: [],
   pendingPromotion: null,
 };
 
@@ -43,6 +45,12 @@ export const game = {
 export const inB     = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
 export const colorOf = p => (p === p.toUpperCase() ? 'w' : 'b');
 export const sqName  = (r, c) => FILES[c] + (8 - r);
+export const parseSq = sq => {
+  if (!sq || sq.length !== 2) return null;
+  const c = FILES.indexOf(sq[0].toLowerCase());
+  const r = 8 - parseInt(sq[1], 10);
+  return inB(r, c) ? { r, c } : null;
+};
 
 export async function copyTextWithFeedback(btn, text) {
   const original = btn.textContent;

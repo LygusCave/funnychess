@@ -17,16 +17,28 @@ const promoEl  = document.getElementById('promo');
 const fenEl    = document.getElementById('fen');
 
 /* ---------- Отрисовка ---------- */
+
 function applySettings() {
   const s = document.documentElement.style;
   const cfg = game.settings;
-  s.setProperty('--sq-light',    cfg.board.lightColor);
-  s.setProperty('--sq-dark',     cfg.board.darkColor);
-  s.setProperty('--hl-last',     cfg.board.lastMoveColor);
-  s.setProperty('--hl-check',    cfg.board.checkColor);
-  s.setProperty('--hl-select',   cfg.board.selectColor);
-  s.setProperty('--piece-white', cfg.piece.whiteColor);
-  s.setProperty('--piece-black', cfg.piece.blackColor);
+  s.setProperty('--sq-light', cfg.board?.lightColor || '#eddfc4');
+  s.setProperty('--sq-dark', cfg.board?.darkColor || '#ab7c56');
+  s.setProperty('--hl-last', cfg.board?.lastMoveColor || 'rgba(255, 214, 74, 0.34)');
+  s.setProperty('--hl-check', cfg.board?.checkColor || 'rgba(255, 64, 64, 0.48)');
+  s.setProperty('--hl-select', cfg.board?.selectColor || 'rgba(84, 200, 122, 0.42)');
+  s.setProperty('--piece-white', cfg.piece?.whiteColor || '#fdfdfd');
+  s.setProperty('--piece-black', cfg.piece?.blackColor || '#2c2c2c');
+}
+
+
+function applyRuntimeCSS(cssLines) {
+  let el = document.getElementById('custom-css');
+  if (!el) {
+    el = document.createElement('style');
+    el.id = 'custom-css';
+    document.head.appendChild(el);
+  }
+  el.textContent = (cssLines || []).join('\n');
 }
 
 function render() {
@@ -118,7 +130,15 @@ function renderMoves() {
 function renderFen() {
   fenEl.textContent = toFEN(game.state);
 }
-
+function cloneStateSnapshot(state) {
+  return {
+    ...state,
+    board: state.board.map(row => [...row]),
+    castling: state.castling ? { ...state.castling } : undefined,
+    enPassant: state.enPassant ? { ...state.enPassant } : null,
+    vars: state.vars ? JSON.parse(JSON.stringify(state.vars)) : {},
+  };
+}
 /* ---------- Управление ходами ---------- */
 function computeLegal() {
   game.allLegal = generateLegalMoves(game.state);
@@ -127,11 +147,22 @@ function computeLegal() {
 
 function doMove(move) {
   const san = toSAN(game.state, move, game.allLegal);
-  
-  game.historyStack.push({ state: game.state, san, move });
+
+  // Сохраняем глубокий снимок доски И переменных скрипта (state.vars)
+  game.historyStack.push({
+    state: cloneStateSnapshot(game.state),
+    san,
+    move,
+  });
   game.moveLog.push(san);
 
   game.state = applyMove(game.state, move);
+
+  // Событие "после хода" может менять очередь хода, доску или vars
+  if (game.runtime) {
+    game.runtime.runEvent('после хода', game.state, { move });
+  }
+
   game.selected = null;
   game.legalForSelected = [];
 
@@ -141,6 +172,19 @@ function doMove(move) {
   renderMoves();
   renderFen();
 }
+function cancelDrag() {
+  if (!dragCandidate) return;
+  if (dragEl) {
+    dragEl.remove();
+    dragEl = null;
+  }
+  isDragging = false;
+  dragCandidate = null;
+  render();
+}
+window.addEventListener('pointercancel', cancelDrag);
+window.addEventListener('blur', cancelDrag);
+
 
 function handleSquare(r, c) {
   if (game.gameOver || game.pendingPromotion) return;
@@ -299,6 +343,7 @@ document.getElementById('undoBtn').addEventListener('click', () => {
   if (!game.historyStack.length) return;
 
   const last = game.historyStack.pop();
+  // Восстанавливаем доску, очередь хода и переменные скрипта (vars) на момент до хода
   game.state = last.state;
   game.moveLog.pop();
 
@@ -306,6 +351,10 @@ document.getElementById('undoBtn').addEventListener('click', () => {
   game.legalForSelected = [];
   game.pendingPromotion = null;
   promoEl.classList.add('hidden');
+
+  if (game.runtime) {
+    game.runtime.runEvent('отмена хода', game.state, { move: last.move });
+  }
 
   computeLegal();
   render();
@@ -344,14 +393,34 @@ document.getElementById('copyFenBtn').addEventListener('click', () => {
 
 /* ---------- Старт игры ---------- */
 function newGame() {
+  // 1. Заново загружаем и компилируем скрипт, чтобы сбросить мутированные настройки/правила
+  const { settings, errors, runtime } = loadSettings();
+  game.settings = settings;
+  game.runtime = runtime;
+
+  if (errors && errors.length) {
+    console.warn('Ошибки в скрипте правил:', errors);
+  }
+
+  applyRuntimeCSS(runtime.customCSS);
+  applySettings();
+
+  // 2. Создаём начальное состояние и копируем в него глобальные переменные из скрипта
   game.state = createInitialState();
+  game.state.vars = JSON.parse(JSON.stringify(settings.global || {}));
+
   game.historyStack = [];
   game.moveLog = [];
   game.selected = null;
   game.legalForSelected = [];
   game.pendingPromotion = null;
   promoEl.classList.add('hidden');
-  
+
+  // 3. Вызываем стартовое событие (если определено в скрипте: "событие старт ... конец")
+  if (game.runtime) {
+    game.runtime.runEvent('старт', game.state, {});
+  }
+
   computeLegal();
   render();
   updateStatus();
@@ -359,9 +428,9 @@ function newGame() {
   renderFen();
 }
 // ---------- Инициализация ----------
-const { settings, errors } = loadSettings();
-
+const { settings, errors, runtime } = loadSettings();
 game.settings = settings;
-
+game.runtime = runtime;            // <-- теперь runtime доступен движку
+applyRuntimeCSS(runtime.customCSS);
 applySettings();
 newGame();

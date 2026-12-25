@@ -7,7 +7,7 @@ import {
   isKingInCheck,
 } from './engine.js';
 import { toSAN, toFEN } from './notation.js';
-import { loadSettings } from './interpreter.js'; // укажите путь к вашему файлу с loadSettings
+import { DEFAULT_SETTINGS, loadSettings } from './interpreter.js';
 
 /* ---------- DOM-элементы ---------- */
 const boardEl  = document.getElementById('board');
@@ -83,7 +83,11 @@ function render() {
         const el = document.createElement('span');
         const cName = colorOf(p);
         el.className = 'piece ' + (cName === 'w' ? 'white' : 'black');
-        el.textContent = settings.glyph[cName][p.toLowerCase()];
+        const type = p.toLowerCase();
+        const configuredGlyph = settings.glyph?.[cName]?.[type];
+        el.textContent = configuredGlyph == null || configuredGlyph === ''
+          ? DEFAULT_SETTINGS.glyph[cName][type]
+          : String(configuredGlyph);
         sq.appendChild(el);
       }
 
@@ -184,6 +188,16 @@ function cancelDrag() {
 }
 window.addEventListener('pointercancel', cancelDrag);
 window.addEventListener('blur', cancelDrag);
+// Браузер может вернуть вкладку из back-forward cache вместе со старым DOM.
+// Пересобираем доску при таком возврате, чтобы не оставить inline opacity от drag.
+window.addEventListener('pageshow', event => {
+  if (event.persisted) newGame();
+});
+// Настройки можно сохранить в соседней вкладке редактора. Обновляем игру
+// сразу после записи, чтобы она не продолжала использовать старый DOM/стили.
+window.addEventListener('storage', event => {
+  if (event.key === 'chess_script_v1') newGame();
+});
 
 
 function handleSquare(r, c) {

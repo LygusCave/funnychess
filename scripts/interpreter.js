@@ -865,7 +865,14 @@ function executeStatement(s, ctx) {
   switch (s.type) {
     case 'settingsSet': {
       const val = evalValue(s.value, ctx);
-      setPath(ctx.settings, s.path, val);
+      // Общая команда «символ пешки = …» задаёт один символ обеим сторонам.
+      // Отдельные команды «символ белой/чёрной пешки» имеют путь из 3 частей.
+      if (s.path[0] === 'glyph' && s.path.length === 2) {
+        ctx.settings.glyph.w[s.path[1]] = val;
+        ctx.settings.glyph.b[s.path[1]] = val;
+      } else {
+        setPath(ctx.settings, s.path, val);
+      }
       return;
     }
     case 'assign': {
